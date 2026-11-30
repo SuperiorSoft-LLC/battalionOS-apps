@@ -8,7 +8,7 @@ from pathlib import Path
 # test_check_catalog.PermissionsPinned fails when they drift.
 PERMISSIONS = {
     "process.spawn", "network", "files.user", "window", "login.window",
-    "notifications", "scan.code", "files.read", "files.write",
+    "notifications", "scan.code", "files.read", "files.write", "armory.manage",
 }
 ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}$")
 STR_FIELDS = ("name", "publisher", "summary", "license", "icon", "homepage")
