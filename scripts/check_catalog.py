@@ -4,12 +4,19 @@ Usage: check_catalog.py [catalog.json]   exit 0 = ok, 1 = problems (one line eac
 import json, re, sys
 from pathlib import Path
 
-# Pinned copy of BattalionOS crates/battalion-app-api/src/manifest.rs:169 (PERMISSIONS). Keep it equal;
+# Pinned copy of BattalionOS crates/battalion-app-api/src/manifest.rs (PERMISSIONS). Keep it equal;
 # test_check_catalog.PermissionsPinned fails when they drift.
 PERMISSIONS = {
     "process.spawn", "network", "files.user", "window", "login.window",
-    "notifications", "scan.code", "files.read", "files.write",
+    "notifications", "scan.code", "files.read", "files.write", "armory.manage",
 }
+# APPS-SUBMIT-1: manifest.rs PRIVILEGED_PERMISSIONS. The OS installs an app asking for one only when its package is signed
+# with the OS publisher key (battalion-host armory/trust.rs), so the catalog lists such an entry only with that key:
+# a third-party app asking for one is refused here instead of failing at every install.
+PRIVILEGED = {"armory.manage"}
+# The OS publisher key: the base64 line of BattalionOS crates/battalion-desktop/tauri.conf.json plugins.updater.pubkey
+# (minisign key id 6F8ADF0B3874237E). A public key; changing it needs the OS owner.
+OS_PUBLISHER_KEYS = {"RWR+I3Q4C9+Kb539H99ssUTgn4LPGxp+iptKLj9977kqzGfssbARIQwf"}
 ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}$")
 STR_FIELDS = ("name", "publisher", "summary", "license", "icon", "homepage")
 
@@ -47,6 +54,9 @@ def check(doc, root=None):
         for p in a.get("permissions", []) or []:
             if p not in PERMISSIONS:
                 errs.append(f"{tag}: unknown permission '{p}'")
+            elif p in PRIVILEGED and not (isinstance(key, str) and key.strip() in OS_PUBLISHER_KEYS):
+                errs.append(f"{tag}: permission '{p}' is privileged: only an app signed by BattalionOS itself "
+                            "(the OS publisher key) may hold it; refused for third-party apps")
         ch = a.get("channels")
         if not isinstance(ch, dict) or not ch:
             errs.append(f"{tag}: has no channel")

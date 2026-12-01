@@ -14,24 +14,38 @@ jobs:
       - run: python3 scripts/test_verify_entry.py
       - run: python3 scripts/check_catalog.py catalog.json
   # A PR that adds or bumps an app: verify every new or changed entry end to end (feed, package, size, sha256,
-  # minisign signature, manifest) and write the result to the job summary. This job never merges anything.
+  # minisign signature, manifest, permission policy) and write the result to the job summary. The scripts run from the
+  # target branch (trusted/), so a pull request cannot change the check that judges it. The summary and the PR number
+  # are uploaded; catalog-comment.yml posts them on the PR (this job has no write token). It never merges anything.
   verify-entries:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          ref: ${{ github.base_ref }}
+          path: trusted
       - run: python3 -m pip install --quiet cryptography
-      - name: Catalog on the target branch
-        run: git show "origin/${{ github.base_ref }}:catalog.json" > "$RUNNER_TEMP/base-catalog.json" || echo '{"schema":2,"apps":[]}' > "$RUNNER_TEMP/base-catalog.json"
       - name: Verify new and changed entries
         run: |
           set +e
-          python3 scripts/verify_entry.py catalog.json --base "$RUNNER_TEMP/base-catalog.json" --summary "$GITHUB_STEP_SUMMARY"
+          python3 trusted/scripts/verify_entry.py catalog.json --base trusted/catalog.json --summary "$RUNNER_TEMP/summary.md"
           code=$?
+          cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "${{ github.event.pull_request.number }}" > "$RUNNER_TEMP/pr-number.txt"
           if [ $code -eq 2 ]; then
             echo "::warning::A publicKey changed on an existing app. A maintainer must confirm it with the publisher before merging."
             exit 0
           fi
           exit $code
+      - name: Keep the summary for the PR comment
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: catalog-check
+          path: |
+            ${{ runner.temp }}/summary.md
+            ${{ runner.temp }}/pr-number.txt
+          if-no-files-found: ignore
+          retention-days: 7

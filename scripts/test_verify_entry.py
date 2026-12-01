@@ -174,6 +174,37 @@ class VerifyEntry(unittest.TestCase):
         self.assertIn("NEEDS REVIEW", md.read_text())
 
 
+class MappedRelease(unittest.TestCase):
+    """APPS-SUBMIT-1: --map checks an entry with real https urls against a release folder not uploaded yet."""
+
+    BASE = "https://github.com/someone/my-app/releases/download/bos-stable/"
+
+    def setUp(self):
+        self.key = Key()
+        self.site = Site(self.key)
+        self.site.feed["platforms"]["windows-x86_64"]["url"] = self.BASE + "app.bosapp"
+        self.site.write_feed()
+
+    def tearDown(self):
+        self.site.close()
+
+    def fetcher(self):
+        return ve.Fetcher(self.site.dir, maps=[(self.BASE, self.site.dir)])
+
+    def test_https_entry_verifies_from_the_folder(self):
+        r = ve.verify_app(entry(self.key, channels={"stable": self.BASE + "feed.json"}), self.fetcher())
+        self.assertFalse(r.failed, r.checks)
+
+    def test_a_mapped_url_cannot_leave_the_folder(self):
+        with self.assertRaises(ValueError):
+            self.fetcher().get(self.BASE + "../secret", 10)
+
+    def test_a_privileged_permission_fails_for_a_third_party(self):
+        r = ve.verify_app(entry(self.key, channels={"stable": self.BASE + "feed.json"}, permissions=["armory.manage"]),
+                          self.fetcher())
+        self.assertTrue(any("privileged" in d for s, n, d in r.checks if s == "FAIL"), r.checks)
+
+
 class FilesDryRun(unittest.TestCase):
     """The Files app as built in battalionos-files/out, signed with its throwaway key (fixtures/files)."""
 

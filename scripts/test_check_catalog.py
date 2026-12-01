@@ -58,16 +58,31 @@ class CheckCatalog(unittest.TestCase):
 
 
 class PermissionsPinned(unittest.TestCase):
-    # Mirror of battalion-app-api manifest.rs:169. Change both together.
+    # Mirror of battalion-app-api manifest.rs PERMISSIONS. Change both together.
     OS = {"process.spawn", "network", "files.user", "window", "login.window",
-          "notifications", "scan.code", "files.read", "files.write"}
+          "notifications", "scan.code", "files.read", "files.write", "armory.manage"}
 
     def test_permissions_match_the_os_list(self):
         self.assertEqual(cc.PERMISSIONS, self.OS)
 
     def test_every_os_permission_is_accepted(self):
-        for perm in sorted(self.OS):
+        for perm in sorted(self.OS - cc.PRIVILEGED):
             self.assertEqual(cc.check(with_app(permissions=[perm]), ROOT), [], perm)
+
+
+class PrivilegedPermissions(unittest.TestCase):
+    # APPS-SUBMIT-1: manifest.rs PRIVILEGED_PERMISSIONS, held only by apps signed with the OS publisher key.
+    def test_privileged_is_the_os_list(self):
+        self.assertEqual(cc.PRIVILEGED, {"armory.manage"})
+        self.assertLessEqual(cc.PRIVILEGED, cc.PERMISSIONS)
+
+    def test_a_third_party_key_is_refused(self):
+        errs = cc.check(with_app(permissions=["network", "armory.manage"]), ROOT)
+        self.assertTrue(any("privileged" in e and "armory.manage" in e for e in errs), errs)
+
+    def test_the_os_publisher_key_may_hold_it(self):
+        key = next(iter(cc.OS_PUBLISHER_KEYS))
+        self.assertEqual(cc.check(with_app(permissions=["armory.manage"], publicKey=key), ROOT), [])
 
 
 if __name__ == "__main__":

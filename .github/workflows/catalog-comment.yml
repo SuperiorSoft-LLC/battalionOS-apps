@@ -1,0 +1,42 @@
+name: catalog-comment
+# APPS-SUBMIT-1: post the catalog check's summary as one comment on the pull request (updated on each push).
+# workflow_run runs this file from the default branch with a write token, and never checks out or runs the PR's code:
+# it only reads the summary the `catalog` run uploaded. That is how a PR from a fork gets a comment safely.
+on:
+  workflow_run:
+    workflows: [catalog]
+    types: [completed]
+permissions:
+  actions: read
+  pull-requests: write
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: catalog-check
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Post or update the comment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          pr=$(tr -dc '0-9' < pr-number.txt)
+          [ -n "$pr" ] || { echo "no PR number in the artifact"; exit 1; }
+          # The number comes from the PR's run: accept it only when that PR's head is the commit that run checked.
+          [ "$(gh api "repos/$REPO/pulls/$pr" --jq .head.sha)" = "$HEAD_SHA" ] || { echo "PR $pr is not at $HEAD_SHA; no comment"; exit 0; }
+          marker='<!-- catalog-check -->'
+          { echo "$marker"; cat summary.md; echo; echo "Run: $RUN_URL ($CONCLUSION) at ${HEAD_SHA:0:7}"; } > body.md
+          id=$(gh api "repos/$REPO/issues/$pr/comments" --paginate \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@body.md --jq .html_url
+          else
+            gh api -X POST "repos/$REPO/issues/$pr/comments" -F body=@body.md --jq .html_url
+          fi

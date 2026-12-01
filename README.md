@@ -16,11 +16,14 @@ Each app: `id` (2-63 chars, `a-z 0-9 -`, unique), `name`, `publicKey` (minisign 
 `contract` (`{min, max}`, the app contract versions it speaks), `channels` (channel name -> https feed url; the channel names are `stable`, `prerelease` and `nightly`), and
 optional `publisher`, `summary`, `license`, `homepage` (https), `icon` (a `data:image/` url or an https url; the OS accepts nothing else) and `permissions`
 (`process.spawn`, `network`, `files.user`, `window`, `login.window`, `notifications`, `scan.code`, `files.read`,
-`files.write`).
+`files.write`, and `armory.manage`, which is privileged: only an entry with the BattalionOS publisher key may ask for it).
 
 ## Add your app
 
-1. Package and sign it (`bos-package` in infantry-ai writes a `catalog-entry.json` with the key to pin).
+One command does it: `bos-pack submit <app-folder> --release-dir <bos-pack out>` (BattalionOS `bos-pack`) builds the
+entry, checks it and opens the pull request with `gh`; `--dry-run` only prints it. By hand:
+
+1. Package and sign it (`bos-pack`, or `bos-package` in infantry-ai, writes a `catalog-entry.json` with the key to pin).
 2. Make a small PNG (about 128x128) and inline it as a `data:image/png;base64,...` url, or host it at an https url.
 3. Add the entry to `apps` in `catalog.json`, with https channel urls only.
 4. Run `python3 scripts/test_check_catalog.py` and `python3 scripts/check_catalog.py`; CI runs both on every push.

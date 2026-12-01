@@ -8,10 +8,12 @@ entry and the feed. A publicKey change on an id the base catalog already lists i
 reported for human review.
 
 Usage:
-  verify_entry.py catalog.json [--base base-catalog.json] [--all] [--offline] [--summary FILE]
+  verify_entry.py catalog.json [--base base-catalog.json] [--all] [--offline] [--map PREFIX=DIR] [--summary FILE]
     --base     the catalog before the PR (CI: the target branch); only new or changed entries are verified
     --all      verify every entry, not only the changed ones
     --offline  allow file: urls and plain paths (relative to the catalog file); for tests and dry runs
+    --map      read every url that starts with PREFIX from DIR instead (APPS-SUBMIT-1): check an entry whose https
+               release is not uploaded yet, e.g. --map https://github.com/you/app/releases/download/bos-stable/=out
     --summary  append a markdown summary to FILE (CI passes $GITHUB_STEP_SUMMARY)
 Exit 0 = every check passed, 1 = a check failed, 2 = passed but needs human review (key change).
 Needs the `cryptography` package for the signature check.
@@ -30,11 +32,19 @@ MAX_PACKAGE_BYTES = 512 << 20  # refuse anything larger before hashing
 class Fetcher:
     """https only; with offline=True also file: urls and paths relative to `base_dir`."""
 
-    def __init__(self, base_dir, offline=False):
+    def __init__(self, base_dir, offline=False, maps=()):
         self.base_dir, self.offline = Path(base_dir), offline
+        self.maps = [(prefix, Path(d)) for prefix, d in maps]
 
     def get(self, url, limit):
-        if url.startswith("https://"):
+        mapped = next(((d, url[len(p):]) for p, d in self.maps if url.startswith(p)), None)
+        if mapped:
+            d, rest = mapped
+            name = urllib.parse.unquote(rest)
+            if not name or name.startswith(("/", "\\")) or ".." in Path(name).parts:
+                raise ValueError(f"{url!r} maps outside {d}")
+            data = (d / name).read_bytes()
+        elif url.startswith("https://"):
             req = urllib.request.Request(url, headers={"User-Agent": "battalionos-apps-catalog-check"})
             with urllib.request.urlopen(req, timeout=FETCH_TIMEOUT_S) as r:
                 data = r.read(limit + 1)
@@ -227,6 +237,13 @@ def main(argv):
             flags[a] = argv[i + 1]
             i += 2
             continue
+        if a == "--map":
+            prefix, sep, d = argv[i + 1].partition("=")
+            if not sep or not prefix or not d:
+                raise SystemExit("--map needs PREFIX=DIR")
+            flags.setdefault("--map", []).append((prefix, d))
+            i += 2
+            continue
         if a.startswith("--"):
             flags[a] = True
         else:
@@ -237,7 +254,7 @@ def main(argv):
     base = json.loads(Path(flags["--base"]).read_text(encoding="utf-8")) if flags.get("--base") else None
     offline = bool(flags.get("--offline"))
     schema_errs = [] if offline else check_catalog.check(doc)
-    fetcher = Fetcher(path.parent, offline=offline)
+    fetcher = Fetcher(path.parent, offline=offline, maps=flags.get("--map", []))
     if flags.get("--all"):
         old = {a.get("id"): a for a in (base or {}).get("apps", [])}
         pairs = [(a, old.get(a.get("id"))) for a in doc.get("apps", [])]
