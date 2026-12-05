@@ -85,5 +85,31 @@ class PrivilegedPermissions(unittest.TestCase):
         self.assertEqual(cc.check(with_app(permissions=["armory.manage"], publicKey=key), ROOT), [])
 
 
+class Licenses(unittest.TestCase):
+    """OWNER-FIX-0217: Infantry AI is Apache-2.0; BattalionOS and its own apps are MPL-2.0."""
+
+    def lic(self, **over):
+        return [e for e in cc.check(with_app(**over), ROOT) if "license" in e]
+
+    def test_infantry_ai_is_apache(self):
+        self.assertEqual(self.lic(id="infantry-ai", license="Apache-2.0"), [])
+        self.assertTrue(self.lic(id="infantry-ai", license="MPL-2.0"))
+        self.assertTrue(self.lic(id="infantry-ai", license=None))
+
+    def test_os_apps_are_mpl(self):
+        for aid in ("armory", "files"):
+            self.assertEqual(self.lic(id=aid, license="MPL-2.0"), [], aid)
+            self.assertTrue(self.lic(id=aid, license="Apache-2.0"), aid)
+
+    def test_an_app_signed_by_the_os_is_mpl(self):
+        key = next(iter(cc.OS_PUBLISHER_KEYS))
+        self.assertTrue(self.lic(id="os-tool", publicKey=key, license="Apache-2.0"))
+        self.assertEqual(self.lic(id="os-tool", publicKey=key, license="MPL-2.0"), [])
+
+    def test_a_third_party_app_states_its_own(self):
+        self.assertEqual(self.lic(id="my-app", license="MIT"), [])
+        self.assertEqual(self.lic(id="my-app", license="Apache-2.0"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
