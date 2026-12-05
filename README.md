@@ -17,6 +17,8 @@ Each app: `id` (2-63 chars, `a-z 0-9 -`, unique), `name`, `publicKey` (minisign 
 optional `publisher`, `summary`, `license`, `homepage` (https), `icon` (a `data:image/` url or an https url; the OS accepts nothing else) and `permissions`
 (`process.spawn`, `network`, `files.user`, `window`, `login.window`, `notifications`, `scan.code`, `files.read`,
 `files.write`, and `armory.manage`, which is privileged: only an entry with the BattalionOS publisher key may ask for it).
+The check also pins `license` for our own apps: `infantry-ai` must say `Apache-2.0`; BattalionOS's own apps (`armory`,
+`files`, and any entry with the BattalionOS publisher key) must say `MPL-2.0`. Any other app states its own license.
 
 ## Add your app
 
