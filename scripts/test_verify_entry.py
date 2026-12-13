@@ -234,9 +234,12 @@ class FilesDryRun(unittest.TestCase):
         self.assertTrue(fails(r, "sha256"))
         self.assertTrue(fails(r, "signature"))
 
-    def test_files_entry_is_not_in_the_live_catalog(self):
+    def test_the_fixture_throwaway_key_is_not_in_the_live_catalog(self):
+        # STORE-1: Files is listed for real now (signed with the apps publisher key); the dry-run fixture, signed with
+        # its throwaway key, must still never reach the live catalog.
         live = json.loads((Path(__file__).resolve().parent.parent / "catalog.json").read_text(encoding="utf-8"))
-        self.assertNotIn("files", [a["id"] for a in live["apps"]])
+        throwaway = json.loads((FIXTURE / "catalog.json").read_text(encoding="utf-8"))["apps"][0]["publicKey"]
+        self.assertNotIn(throwaway, [a["publicKey"] for a in live["apps"]])
 
 
 if __name__ == "__main__":
