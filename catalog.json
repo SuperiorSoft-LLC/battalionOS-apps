@@ -17,6 +17,34 @@
         "prerelease": "https://github.com/SuperiorSoft-LLC/infantry-ai/releases/download/bos-prerelease/feed.json",
         "nightly": "https://github.com/SuperiorSoft-LLC/infantry-ai/releases/download/bos-nightly/feed.json"
       }
+    },
+    {
+      "id": "files",
+      "name": "Files",
+      "publisher": "SuperiorSoft LLC",
+      "license": "Apache-2.0",
+      "summary": "Browse the folders under the OS root: copy, move, rename and delete files.",
+      "homepage": "https://github.com/SuperiorSoft-LLC/battalionos-files",
+      "publicKey": "RWRmWmx1Zeu3o7KHj7UExotsFFTNIF4LOZuqnW/f2DNi7usYzaKZqfYK",
+      "contract": { "min": 1, "max": 1 },
+      "permissions": ["files.read", "files.write"],
+      "channels": {
+        "stable": "https://github.com/SuperiorSoft-LLC/battalionos-files/releases/latest/download/feed.json"
+      }
+    },
+    {
+      "id": "writer",
+      "name": "Writer",
+      "publisher": "SuperiorSoft LLC",
+      "license": "Apache-2.0",
+      "summary": "A word processor: headings, lists, task lists, tables, images and links.",
+      "homepage": "https://github.com/SuperiorSoft-LLC/battalionos-writer",
+      "publicKey": "RWRmWmx1Zeu3o7KHj7UExotsFFTNIF4LOZuqnW/f2DNi7usYzaKZqfYK",
+      "contract": { "min": 1, "max": 1 },
+      "permissions": ["files.read", "files.write"],
+      "channels": {
+        "stable": "https://github.com/SuperiorSoft-LLC/battalionos-writer/releases/latest/download/feed.json"
+      }
     }
   ]
 }

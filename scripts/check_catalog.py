@@ -17,11 +17,12 @@ PRIVILEGED = {"armory.manage"}
 # The OS publisher key: the base64 line of BattalionOS crates/battalion-desktop/tauri.conf.json plugins.updater.pubkey
 # (minisign key id 6F8ADF0B3874237E). A public key; changing it needs the OS owner.
 OS_PUBLISHER_KEYS = {"RWR+I3Q4C9+Kb539H99ssUTgn4LPGxp+iptKLj9977kqzGfssbARIQwf"}
-# OWNER-FIX-0217 (owner rule 2026-12-05): Infantry AI is Apache-2.0; BattalionOS and its own apps are MPL-2.0.
+# OWNER-FIX-0217 (owner rule 2026-12-05), updated by LICENSE-FIX-1 (owner 2026-12-06: only the BattalionOS core is
+# MPL-2.0): Infantry AI and the BattalionOS apps are Apache-2.0 (each app's LICENSE and app.json say so).
 # The license an entry must state, by app id. The OS's own apps are the ones it ships preinstalled (BattalionOS
 # packaging/bundled-apps.json); an entry signed with the OS publisher key is one of them too. Any other app states its own.
-REQUIRED_LICENSE = {"infantry-ai": "Apache-2.0", "armory": "MPL-2.0", "files": "MPL-2.0"}
-OS_APP_LICENSE = "MPL-2.0"
+REQUIRED_LICENSE = {"infantry-ai": "Apache-2.0", "armory": "Apache-2.0", "files": "Apache-2.0"}
+OS_APP_LICENSE = "Apache-2.0"
 ID = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}$")
 STR_FIELDS = ("name", "publisher", "summary", "license", "icon", "homepage")
 
@@ -80,7 +81,7 @@ def check(doc, root=None):
             want = OS_APP_LICENSE
         if want is not None and a.get("license") != want:
             errs.append(f"{tag}: license is {a.get('license')!r}; it must be '{want}' (Infantry AI is Apache-2.0, "
-                        "BattalionOS and its own apps are MPL-2.0)")
+                        "the BattalionOS apps are Apache-2.0; only the OS core is MPL-2.0)")
         icon = a.get("icon")
         if icon is not None and not (isinstance(icon, str) and (icon.startswith("data:image/") or icon.startswith("https://"))):
             errs.append(f"{tag}: icon must be a data:image/ url or an https url (the OS shows nothing else)")

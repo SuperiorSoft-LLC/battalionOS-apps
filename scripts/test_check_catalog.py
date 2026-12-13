@@ -86,7 +86,7 @@ class PrivilegedPermissions(unittest.TestCase):
 
 
 class Licenses(unittest.TestCase):
-    """OWNER-FIX-0217: Infantry AI is Apache-2.0; BattalionOS and its own apps are MPL-2.0."""
+    """OWNER-FIX-0217 + LICENSE-FIX-1 (owner 2026-12-06): Infantry AI and the BattalionOS apps are Apache-2.0."""
 
     def lic(self, **over):
         return [e for e in cc.check(with_app(**over), ROOT) if "license" in e]
@@ -96,15 +96,15 @@ class Licenses(unittest.TestCase):
         self.assertTrue(self.lic(id="infantry-ai", license="MPL-2.0"))
         self.assertTrue(self.lic(id="infantry-ai", license=None))
 
-    def test_os_apps_are_mpl(self):
+    def test_os_apps_are_apache(self):
         for aid in ("armory", "files"):
-            self.assertEqual(self.lic(id=aid, license="MPL-2.0"), [], aid)
-            self.assertTrue(self.lic(id=aid, license="Apache-2.0"), aid)
+            self.assertEqual(self.lic(id=aid, license="Apache-2.0"), [], aid)
+            self.assertTrue(self.lic(id=aid, license="MPL-2.0"), aid)
 
-    def test_an_app_signed_by_the_os_is_mpl(self):
+    def test_an_app_signed_by_the_os_is_apache(self):
         key = next(iter(cc.OS_PUBLISHER_KEYS))
-        self.assertTrue(self.lic(id="os-tool", publicKey=key, license="Apache-2.0"))
-        self.assertEqual(self.lic(id="os-tool", publicKey=key, license="MPL-2.0"), [])
+        self.assertTrue(self.lic(id="os-tool", publicKey=key, license="MPL-2.0"))
+        self.assertEqual(self.lic(id="os-tool", publicKey=key, license="Apache-2.0"), [])
 
     def test_a_third_party_app_states_its_own(self):
         self.assertEqual(self.lic(id="my-app", license="MIT"), [])
