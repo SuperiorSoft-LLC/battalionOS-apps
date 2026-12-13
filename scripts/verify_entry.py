@@ -3,8 +3,8 @@
 
 For each channel of the entry: fetch the feed (https only; file paths only in offline mode), then for every
 platform in the feed download the package and check its size and sha256, verify its minisign signature against
-the entry's publicKey, and read app.json from the package: id, version, contract and permissions must match the
-entry and the feed. A publicKey change on an id the base catalog already lists is never OK by itself: it is
+the entry's publicKey, and read app.json from the package: id, version and contract must match the entry and the feed; a package's
+permissions must be within the entry's, and the entry's must equal the union over its packages. A publicKey change on an id the base catalog already lists is never OK by itself: it is
 reported for human review.
 
 Usage:
@@ -148,6 +148,7 @@ def verify_app(app, fetcher, base_app=None):
         return r  # the package checks need a sound id, key, contract and channels
 
     contract = app["contract"]
+    asked = set()  # every permission any verified package asks for
     for channel, url in app["channels"].items():
         tag = f"{channel}"
         try:
@@ -197,8 +198,11 @@ def verify_app(app, fetcher, base_app=None):
             if m.get("contract") != contract:
                 bad.append(f"contract {m.get('contract')!r} != entry {contract!r}")
             mp = sorted(m.get("permissions") or [])
-            if mp != perms:
-                bad.append(f"permissions {mp} != entry {perms}")
+            asked.update(mp)
+            # One entry serves every platform (the desktop app and the phone page ask for different lists), so a
+            # package may ask for less than the entry, never more; the union is checked once below.
+            if not set(mp) <= set(perms):
+                bad.append(f"permissions {mp} not all in entry {perms}")
             unknown = [x for x in mp if x not in check_catalog.PERMISSIONS]
             if unknown:
                 bad.append(f"package asks for unknown permission(s) {unknown}")
@@ -206,6 +210,8 @@ def verify_app(app, fetcher, base_app=None):
                 r.fail(f"{ptag}: manifest", "; ".join(bad))
             else:
                 r.ok(f"{ptag}: manifest", f"id, version {version}, contract, permissions")
+    if asked and set(perms) != asked:
+        r.fail("permissions union", f"entry {perms} != everything its packages ask for {sorted(asked)}")
     return r
 
 

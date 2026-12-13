@@ -122,9 +122,13 @@ class VerifyEntry(unittest.TestCase):
         r = self.site(feed_version="1.3.0").verify(entry(self.key))
         self.assertIn("version", fails(r, "manifest")[0])
 
-    def test_manifest_id_and_permissions_must_match_entry(self):
+    def test_manifest_permissions_must_be_within_entry(self):
         r = self.site().verify(entry(self.key, permissions=["network"]))
         self.assertIn("permissions", fails(r, "manifest")[0])
+        r = self.site().verify(entry(self.key, permissions=["files.user", "network", "window"]))
+        self.assertIn("everything its packages ask for", fails(r, "permissions union")[0])
+        r = self.site().verify(entry(self.key))
+        self.assertFalse(fails(r, "permissions union"))
         r = self.site(manifest=dict(MANIFEST, id="other-app")).verify(entry(self.key))
         self.assertIn("id", fails(r, "manifest")[0])
 
